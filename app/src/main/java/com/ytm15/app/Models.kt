@@ -39,7 +39,7 @@ data class Comment(
 
 data class CommentPage(val total: Long, val comments: List<Comment>, val continuation: String)
 
-data class Stream(val url: String, val label: String, val mime: String)
+data class Stream(val url: String, val label: String, val mime: String, val audioUrl: String = "", val ua: String = "")
 
 data class VideoInfo(
     val id: String,

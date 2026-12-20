@@ -135,6 +135,14 @@ class MainActivity : Activity(), Nav {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { back() }
 
+    override fun onResume() {
+        super.onResume()
+        // re-check the on-device instance every 10 minutes while the app is in use
+        if (Prefs.useLocalInstance && System.currentTimeMillis() - LocalInstance.lastCheck > 10 * 60 * 1000) {
+            Bg.io { LocalInstance.probe() }
+        }
+    }
+
     override fun onPause() { super.onPause(); stack.lastOrNull()?.onPause() }
     override fun onDestroy() { for (s in stack) s.destroy(); super.onDestroy() }
 
@@ -401,16 +409,23 @@ class MainActivity : Activity(), Nav {
                 sel -> Skin.tabSelFg
                 else -> Skin.tabFg
             }
-            val fgv: View = if (Prefs.disableTabIcons) {
-                Ui.text(this, if (old) t.label else t.label.uppercase(), if (old) 16f else 14f, color, true).apply { gravity = Gravity.CENTER }
+            if (Prefs.disableTabIcons) {
+                cell.addView(
+                    Ui.text(this, if (old) t.label else t.label.uppercase(), if (old) 16f else 14f, color, true).apply { gravity = Gravity.CENTER },
+                    FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER)
+                )
             } else {
-                ImageView(this).apply {
+                // icon with its text label underneath
+                val stack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+                stack.addView(ImageView(this).apply {
                     setImageResource(t.icon); setColorFilter(color)
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                }
+                }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                stack.addView(Ui.text(this, t.label, 11f, color, sel, 1).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0)
+                })
+                cell.addView(stack, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
             }
-            cell.addView(fgv, FrameLayout.LayoutParams(
-                if (Prefs.disableTabIcons) MATCH else dp(30), if (Prefs.disableTabIcons) MATCH else dp(30), Gravity.CENTER))
             // selected indicator
             val ind = View(this).apply {
                 setBackgroundColor(if (sel) (if (bottom) Skin.accent else Skin.tabIndicator) else Color.TRANSPARENT)
@@ -419,7 +434,7 @@ class MainActivity : Activity(), Nav {
             cell.background = Ui.ripple(null, 0x22FFFFFF)
             cell.contentDescription = t.label
             cell.setOnClickListener { s.onTab(i); buildTabs(s) }
-            bar.addView(cell, LinearLayout.LayoutParams(0, dp(if (Prefs.headerShorter) 46 else 52), 1f))
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(if (Prefs.headerShorter) 52 else 58), 1f))
             if (old && i < tabs.size - 1) {
                 bar.addView(View(this).apply { setBackgroundColor(0xFFDDDDDD.toInt()) }, LinearLayout.LayoutParams(dp(1), dp(30)))
             }

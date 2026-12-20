@@ -8,6 +8,8 @@ class App : Application() {
         instance = this
         Prefs.init(this)
         Images.init(this)
+        LocalInstance.init()
+        if (Prefs.useLocalInstance) Bg.io { LocalInstance.probe() }
     }
 
     companion object {

@@ -123,7 +123,7 @@ class WatchScreen(
         // actions
         val actions = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(ctx.dp(4), 0, ctx.dp(4), ctx.dp(4)) }
         fun count(n: Long) = if (Prefs.formatCounts) Fmt.compact(n) else Fmt.grouped(n)
-        val likeLabel = if (v.allowRatings) count(v.likes) else "Like"
+        val likeLabel = if (v.allowRatings && v.likes > 0) count(v.likes) else "Like"
         val likeBtn = actionButton(R.drawable.ic_like, likeLabel) { nav.toast("Likes need a signed-in account, which this client doesn't have") }
         val dislikeBtn = actionButton(R.drawable.ic_dislike, "") { nav.toast("Dislikes need a signed-in account, which this client doesn't have") }
         actions.addView(likeBtn.first)

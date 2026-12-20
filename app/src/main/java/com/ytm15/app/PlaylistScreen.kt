@@ -11,18 +11,18 @@ class PlaylistScreen(private val id: String, override val title: String) : Scree
 
     override fun createView(): View {
         feed = Feed(ctx)
-        feed.onNearEnd = { if (next.isNotEmpty() && !loadingMore) loadPage(next.toInt()) }
-        loadPage(1)
+        feed.onNearEnd = { if (next.isNotEmpty() && !loadingMore) loadPage(next) }
+        loadPage("")
         return feed.scroll
     }
 
-    private fun loadPage(page: Int) {
+    private fun loadPage(token: String) {
         loadingMore = true
         feed.loading()
-        task({ Api.playlist(id, page) }, { (info, nextPage) ->
+        task({ Api.playlist(id, token) }, { (info, nextPage) ->
             loadingMore = false
             feed.removeLoader()
-            if (page == 1) {
+            if (token.isEmpty()) {
                 val head = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(ctx.dp(16), ctx.dp(16), ctx.dp(16), ctx.dp(12))
@@ -45,7 +45,7 @@ class PlaylistScreen(private val id: String, override val title: String) : Scree
             if (videos.isEmpty()) feed.empty("This playlist is empty")
         }, {
             loadingMore = false
-            if (page == 1) feed.error(it.message ?: "") { feed.clear(); loadPage(1) } else { feed.removeLoader(); next = "" }
+            if (token.isEmpty()) feed.error(it.message ?: "") { feed.clear(); loadPage("") } else { feed.removeLoader(); next = "" }
         })
     }
 }

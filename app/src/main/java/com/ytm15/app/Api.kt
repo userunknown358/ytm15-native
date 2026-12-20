@@ -145,14 +145,30 @@ object Api {
     }
 
     fun trending(type: String?): List<Item> {
+        if (LocalInstance.enabled) {
+            try { val l = LocalInstance.trending(type); if (l.isNotEmpty()) return l } catch (e: Exception) {}
+        }
         val q = if (type.isNullOrEmpty()) "api/v1/trending" else "api/v1/trending?type=$type"
         return parseInvList(JSONArray(inv(q)))
     }
 
-    fun popular(): List<Item> = parseInvList(JSONArray(inv("api/v1/popular")))
+    fun popular(): List<Item> {
+        if (LocalInstance.enabled) {
+            try { val l = LocalInstance.trending(null); if (l.isNotEmpty()) return l } catch (e: Exception) {}
+        }
+        return parseInvList(JSONArray(inv("api/v1/popular")))
+    }
 
     // ---- search (yt-api) --------------------------------------------------
     fun search(query: String, token: String?, f: SearchFilters): Page<Item> {
+        val plain = f.sort == "relevance" && f.date.isEmpty() && f.duration.isEmpty() && f.type.isEmpty()
+        if (LocalInstance.enabled && plain) {
+            try { val p = LocalInstance.search(query, token); if (p.items.isNotEmpty()) return p } catch (e: Exception) {}
+        }
+        return searchRapid(query, token, f)
+    }
+
+    private fun searchRapid(query: String, token: String?, f: SearchFilters): Page<Item> {
         val base = "search?query=${enc(query)}" +
             (if (token.isNullOrEmpty()) "&page=1" else "&token=${enc(token)}") +
             "&sort_by=${f.sort}&upload_date=${f.date}&duration=${f.duration}&type=${f.type}&features="
@@ -207,6 +223,9 @@ object Api {
 
     // ---- video ------------------------------------------------------------
     fun videoInfo(id: String): VideoInfo {
+        if (LocalInstance.enabled) {
+            try { return LocalInstance.videoInfo(id) } catch (e: Exception) {}
+        }
         try {
             val d = rapid("video/info?extend=1&geo=US&id=$id")
             val rel = ArrayList<Item>()
@@ -258,6 +277,9 @@ object Api {
     }
 
     fun streams(id: String): List<Stream> {
+        if (LocalInstance.enabled) {
+            try { val l = LocalInstance.streams(id); if (l.isNotEmpty()) return l } catch (e: Exception) {}
+        }
         val out = ArrayList<Stream>()
         try {
             val d = rapid("dl?cgeo=US&id=$id")
@@ -291,6 +313,9 @@ object Api {
 
     // ---- comments (Invidious) ---------------------------------------------
     fun comments(videoId: String, continuation: String): CommentPage {
+        if (LocalInstance.enabled) {
+            try { return LocalInstance.comments(videoId, continuation) } catch (e: Exception) {}
+        }
         val q = "api/v1/comments/$videoId" + if (continuation.isEmpty()) "" else "?continuation=${enc(continuation)}"
         val o = JSONObject(inv(q))
         val arr = o.optJSONArray("comments") ?: JSONArray()
@@ -313,6 +338,9 @@ object Api {
 
     // ---- channels (Invidious) ---------------------------------------------
     fun channel(id: String): ChannelInfo {
+        if (LocalInstance.enabled) {
+            try { return LocalInstance.channel(id) } catch (e: Exception) {}
+        }
         val o = JSONObject(inv("api/v1/channels/$id"))
         val joined = o.optLong("joined", 0)
         val joinedText = if (joined > 0)
@@ -330,11 +358,17 @@ object Api {
     }
 
     fun channelVideos(id: String, sort: String, cont: String): Page<Item> {
+        if (LocalInstance.enabled) {
+            try { return LocalInstance.channelVideos(id, sort, cont) } catch (e: Exception) {}
+        }
         val q = "api/v1/channels/$id/videos?sort_by=$sort" + if (cont.isEmpty()) "" else "&continuation=${enc(cont)}"
         return parseVideoPage(inv(q), "videos")
     }
 
     fun channelPlaylists(id: String, cont: String): Page<Item> {
+        if (LocalInstance.enabled) {
+            try { return LocalInstance.channelPlaylists(id, cont) } catch (e: Exception) {}
+        }
         val q = "api/v1/channels/$id/playlists" + if (cont.isEmpty()) "" else "?continuation=${enc(cont)}"
         return parseVideoPage(inv(q), "playlists")
     }
@@ -346,7 +380,12 @@ object Api {
         return Page(parseInvList(o.optJSONArray(key)), o.optString("continuation"))
     }
 
-    fun playlist(id: String, page: Int): Pair<PlaylistInfo, String> {
+    /** [token] is "" for the first page; otherwise a continuation token (local) or page number (Invidious). */
+    fun playlist(id: String, token: String): Pair<PlaylistInfo, String> {
+        if (LocalInstance.enabled && (token.isEmpty() || token.toIntOrNull() == null)) {
+            try { return LocalInstance.playlist(id, token) } catch (e: Exception) { if (token.isNotEmpty()) throw e }
+        }
+        val page = token.toIntOrNull() ?: 1
         val o = JSONObject(inv("api/v1/playlists/$id?page=$page"))
         val vids = ArrayList<Item>()
         val a = o.optJSONArray("videos")

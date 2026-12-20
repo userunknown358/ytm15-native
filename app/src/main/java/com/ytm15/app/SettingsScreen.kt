@@ -41,7 +41,26 @@ class SettingsScreen : Screen() {
         feed.col.addView(optionRow("DARK_THEME_HASH_COLOR", "Dark theme shade", listOf("#30", "#28", "#25", "#21")))
         feed.col.addView(optionRow("HEADER_YOUTUBE_BRANDING", "Header branding", listOf("YouTube", "Red", "Premium")))
 
-        feed.col.addView(Ui.shelfHeader(ctx, "Servers"))
+        feed.col.addView(Ui.shelfHeader(ctx, "On-device instance"))
+        feed.col.addView(switchRow(BoolFlag("APP_USE_LOCAL_INSTANCE", "Use the on-device instance (no external Invidious needed)", true)))
+        val h = LocalInstance.health
+        val statusWord = when (h) {
+            LocalInstance.Health.HEALTHY -> "Healthy"
+            LocalInstance.Health.BLOCKED -> "Blocked by YouTube"
+            else -> "Unknown"
+        }
+        val last = Prefs.str("LOCAL_LAST_RESET", "never")
+        feed.col.addView(textRow("Status: $statusWord", LocalInstance.message + "\nAutomatic resets: ${LocalInstance.resets} (last: $last)") {})
+        feed.col.addView(textRow("Check now", "Ask YouTube for a test video; resets automatically if blocked") {
+            nav.toast("Checking\u2026")
+            task({ LocalInstance.probe() }, { r -> nav.toast("Instance: $r"); nav.refreshSkin() }, { nav.toast("Check failed") })
+        })
+        feed.col.addView(textRow("Reset instance now", "Clears cookies, visitor identity, caches and client profile") {
+            nav.toast("Resetting\u2026")
+            task({ LocalInstance.reset("manual reset"); LocalInstance.probe() }, { nav.toast("Instance reset"); nav.refreshSkin() }, { nav.toast("Reset failed") })
+        })
+
+        feed.col.addView(Ui.shelfHeader(ctx, "Servers (fallbacks)"))
         feed.col.addView(inputRow("Invidious instance", Prefs.invidiousUrl) { v -> Prefs.invidiousUrl = v })
         feed.col.addView(inputRow("RapidAPI key (yt-api)", mask(Prefs.rapidApiKey)) { v -> if (v.isNotBlank()) Prefs.rapidApiKey = v.trim() })
         return feed.scroll

@@ -17,6 +17,9 @@ object Prefs {
 
     fun bool(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
     fun setBool(key: String, v: Boolean) { sp.edit().putBoolean(key, v).apply() }
+    fun int(key: String, def: Int): Int = sp.getInt(key, def)
+    fun setInt(key: String, v: Int) { sp.edit().putInt(key, v).apply() }
+    val useLocalInstance get() = bool("APP_USE_LOCAL_INSTANCE", true)
     fun str(key: String, def: String): String = sp.getString(key, def) ?: def
     fun setStr(key: String, v: String) { sp.edit().putString(key, v).apply() }
 

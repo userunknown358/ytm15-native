@@ -19,7 +19,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 
 /** Native 2015-style video player (replaces player.js / player.css) built on ExoPlayer. */
 class PlayerView(ctx: Context) : FrameLayout(ctx) {
@@ -164,7 +167,7 @@ class PlayerView(ctx: Context) : FrameLayout(ctx) {
         // prefer the best progressive stream up to 720p, otherwise the last one
         var best = list.size - 1
         for (i in list.indices) {
-            val h = list[i].label.filter { it.isDigit() }.toIntOrNull() ?: 0
+            val h = Regex("^(\\d+)").find(list[i].label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             if (h in 1..720) best = i
         }
         return best
@@ -175,7 +178,19 @@ class PlayerView(ctx: Context) : FrameLayout(ctx) {
         val p = ExoPlayer.Builder(context).build()
         player = p
         p.setVideoSurfaceView(surface)
-        p.setMediaItem(MediaItem.fromUri(s.url))
+        if (s.audioUrl.isNotEmpty()) {
+            // video-only + audio-only streams are merged on the fly
+            val http = DefaultHttpDataSource.Factory().setUserAgent(s.ua.ifEmpty { Config.USER_AGENT })
+            val factory = ProgressiveMediaSource.Factory(http)
+            val video = factory.createMediaSource(MediaItem.fromUri(s.url))
+            val audio = factory.createMediaSource(MediaItem.fromUri(s.audioUrl))
+            p.setMediaSource(MergingMediaSource(video, audio))
+        } else if (s.ua.isNotEmpty()) {
+            val http = DefaultHttpDataSource.Factory().setUserAgent(s.ua)
+            p.setMediaSource(ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(s.url)))
+        } else {
+            p.setMediaItem(MediaItem.fromUri(s.url))
+        }
         p.playbackParameters = PlaybackParameters(speed)
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
